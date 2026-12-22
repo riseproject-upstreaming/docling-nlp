@@ -69,11 +69,6 @@ jobs:
             platform: "linux"
             platform_id: "manylinux_riscv64"
 
-          - name: "macos-14"
-            platform: "macos"
-            min_macos_version: "14"
-            platform_id: "macosx_arm64"
-
           - name: "windows-2025"
             platform: "windows"
             platform_id: "win_amd64"
