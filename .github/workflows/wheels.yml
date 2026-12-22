@@ -32,7 +32,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Install uv and set the python version
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
       - name: Build sdist
         run: |
           uv build --sdist
@@ -65,47 +65,43 @@ jobs:
             platform: "linux"
             platform_id: "manylinux_aarch64"
 
-          - name: "macos-14"
-            platform: "macos"
-            min_macos_version: "14"
-            platform_id: "macosx_arm64"
+          - name: "ubuntu-24.04-riscv"
+            platform: "linux"
+            platform_id: "manylinux_riscv64"
 
           - name: "windows-2025"
             platform: "windows"
             platform_id: "win_amd64"
 
-          - name: "windows-11-arm"
-            platform: "windows"
-            platform_id: "win_arm64"
-
-        # win_arm64 wheels start at 3.12. Below that there is no native ARM64
-        # CPython on the runner, so cibuildwheel would cross-compile from an
-        # amd64 host and pybind11 would need the DIST_EXTRA_CONFIG -> FindPython
-        # bridge to link against the target's pythonXY.lib. Deliberately not
-        # supported: 3.10/3.11 get no win_arm64 wheel.
-        # NOTE: matrix excludes do not partial-match nested objects, so the whole
-        # os entry has to be repeated here.
         exclude:
+          # pyproject.toml pins cibuildwheel<3.0.0 on Python 3.10, which lacks
+          # manylinux_riscv64 support; riscv64 wheels start at Python 3.11.
           - python-version: "3.10"
             os:
-              name: "windows-11-arm"
-              platform: "windows"
-              platform_id: "win_arm64"
-          - python-version: "3.11"
-            os:
-              name: "windows-11-arm"
-              platform: "windows"
-              platform_id: "win_arm64"
+              name: "ubuntu-24.04-riscv"
+              platform: "linux"
+              platform_id: "manylinux_riscv64"
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install uv and set the python version
-        uses: astral-sh/setup-uv@v5
-        id: py
+      # Neither actions/python-versions nor uv managed builds provide riscv64
+      # CPython tarballs, so ubuntu-24.04-riscv installs CPython from the RISE
+      # python-versions mirror.
+      - name: Set up Python [riscv64]
+        id: setup-python-riscv
+        if: matrix.os.name == 'ubuntu-24.04-riscv'
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
+          mirror: https://raw.githubusercontent.com/riseproject-dev/python-versions/main
+
+      - name: Install uv and set the python version
+        uses: astral-sh/setup-uv@v7
+        id: py
+        with:
+          python-version: ${{ matrix.os.name != 'ubuntu-24.04-riscv' && matrix.python-version || '' }}
 
       - name: Set up custom PATH and set py version to cpXYZ [windows]
         if: ${{matrix.os.platform == 'windows'}}
@@ -125,10 +121,16 @@ jobs:
 
       - name: Convert python version to cpXYZ
         if: ${{matrix.os.platform != 'windows'}}
+        env:
+          RISCV_PYTHON_PATH: ${{ steps.setup-python-riscv.outputs.python-path }}
         run: |
           version=${{ matrix.python-version }}
           cp_version="cp${version//.}"
           echo "python_cp_version=$cp_version" >> $GITHUB_ENV
+          if [ -n "${RISCV_PYTHON_PATH}" ]; then
+            echo "UV_PYTHON_PREFERENCE=only-system" >> $GITHUB_ENV
+            echo "UV_PYTHON=${RISCV_PYTHON_PATH}" >> $GITHUB_ENV
+          fi
 
       # there is an error with the tagging of wheels for macosx-arm64
       # see note: https://cibuildwheel.readthedocs.io/en/stable/faq/
@@ -182,7 +184,7 @@ jobs:
           mkdir -p ./dist
           cp wheelhouse/*.whl ./dist/
 
-      # No QEMU step: both linux runners are native for their own arch, and
+      # No QEMU step: all linux runners are native for their own arch, and
       # CIBW_BUILD below pins each job to exactly one build identifier.
 
       - name: Build wheels [linux]
@@ -205,7 +207,7 @@ jobs:
           CIBW_ENVIRONMENT_PASS_LINUX: "BUILD_THREADS"
           BUILD_THREADS: "8"
         run: |
-          uv sync --no-default-groups --no-install-project --group build
+          uv sync --only-group build
           rm -rf ./build
           PY_CACHE_TAG=$(uv run python -c 'import sys;print(sys.implementation.cache_tag)')
           echo "Building cp: ${{ env.python_cp_version }}"
@@ -344,7 +346,7 @@ jobs:
       url: https://pypi.org/p/docling-nlp
     permissions:
       id-token: write  # IMPORTANT: mandatory for trusted publishing
-      contents: write  # IMPORTANT: mandatory for adding artifacts to GitHub Releases
+      contents: read  # fork-only {debug}: matches caller build-wheels permission on fork
     steps:
       - name: Download all the dists
         uses: actions/download-artifact@v4
