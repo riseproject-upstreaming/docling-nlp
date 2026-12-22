@@ -22,11 +22,11 @@ concurrency:
 
 jobs:
   code-checks:
-    if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository }}
+    if: ${{ github.event_name == 'pull_request' }}  # fork-only {debug}: run on same-fork development PR
     uses: ./.github/workflows/checks.yml
   build-wheels:
-    if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository }}
+    if: ${{ github.event_name == 'pull_request' }}  # fork-only {debug}: run on same-fork development PR
     uses: ./.github/workflows/wheels.yml
     permissions:
       id-token: write  # needed also if not used (see publish condition)
-      contents: write  # needed also if not used (see publish condition)
+      contents: read  # fork-only {debug}: lowered so fork CI runs without contents: write

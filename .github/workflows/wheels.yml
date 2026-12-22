@@ -372,7 +372,7 @@ jobs:
       url: https://pypi.org/p/docling-nlp
     permissions:
       id-token: write  # IMPORTANT: mandatory for trusted publishing
-      contents: write  # IMPORTANT: mandatory for adding artifacts to GitHub Releases
+      contents: read  # fork-only {debug}: matches caller build-wheels permission on fork
     steps:
       - name: Download all the dists
         uses: actions/download-artifact@v4
