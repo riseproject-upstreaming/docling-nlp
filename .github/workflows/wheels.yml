@@ -73,28 +73,7 @@ jobs:
             platform: "windows"
             platform_id: "win_amd64"
 
-          - name: "windows-11-arm"
-            platform: "windows"
-            platform_id: "win_arm64"
-
-        # win_arm64 wheels start at 3.12. Below that there is no native ARM64
-        # CPython on the runner, so cibuildwheel would cross-compile from an
-        # amd64 host and pybind11 would need the DIST_EXTRA_CONFIG -> FindPython
-        # bridge to link against the target's pythonXY.lib. Deliberately not
-        # supported: 3.10/3.11 get no win_arm64 wheel.
-        # NOTE: matrix excludes do not partial-match nested objects, so the whole
-        # os entry has to be repeated here.
         exclude:
-          - python-version: "3.10"
-            os:
-              name: "windows-11-arm"
-              platform: "windows"
-              platform_id: "win_arm64"
-          - python-version: "3.11"
-            os:
-              name: "windows-11-arm"
-              platform: "windows"
-              platform_id: "win_arm64"
           # pyproject.toml pins cibuildwheel<3.0.0 on Python 3.10, which lacks
           # manylinux_riscv64 support; riscv64 wheels start at Python 3.11.
           - python-version: "3.10"

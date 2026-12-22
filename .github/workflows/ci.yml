@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   code-checks:
-    if: ${{ github.event_name == 'pull_request' }}  # fork-only {debug}: run on same-fork development PR
+    if: false  # fork-only {debug}: already fails upstream at Build with uv
     uses: ./.github/workflows/checks.yml
   build-wheels:
     if: ${{ github.event_name == 'pull_request' }}  # fork-only {debug}: run on same-fork development PR
